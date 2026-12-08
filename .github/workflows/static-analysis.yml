@@ -1,0 +1,89 @@
+name: static-analysis
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  static-analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      # The system test (tests/ru/hse/client/TestServerClientSystem.py) starts
+      # the real server server/HomeTask04Java.jar, which needs Java 17+.
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install project dependencies and analyzers
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      # The chain. Each step runs only if all previous steps passed (the default
+      # behaviour of GitHub Actions). run_check.sh shows the console output and
+      # saves it for the report; the exit code of the tool is returned unchanged.
+      - name: "1. black"
+        run: scripts/run_check.sh 1-black "1. black — форматирование" black --check --diff .
+
+      - name: "2. flake8"
+        run: scripts/run_check.sh 2-flake8 "2. flake8 — стиль и базовые ошибки (src)" flake8 --extend-ignore=CCR001 src
+
+      - name: "3. flake8-cognitive-complexity"
+        run: scripts/run_check.sh 3-cognitive "3. flake8-cognitive-complexity — когнитивная сложность (src)" flake8 --select=CCR001 --max-cognitive-complexity=7 src
+
+      - name: "4. pyrefly"
+        run: scripts/run_check.sh 4-pyrefly "4. pyrefly — проверка типов" pyrefly check
+
+      - name: "5. vulture"
+        run: scripts/run_check.sh 5-vulture "5. vulture — мёртвый код (src)" vulture src vulture_whitelist.py
+
+      - name: "6. bandit"
+        run: scripts/run_check.sh 6-bandit "6. bandit — уязвимости (src)" bandit -r src
+
+      - name: "7. pytest"
+        run: scripts/run_check.sh 7-pytest "7. pytest — тесты" pytest -v
+
+      # Extra analysis of tests/ (vulture and bandit), see REPORT.md.
+      - name: "8. vulture (tests)"
+        run: scripts/run_check.sh 8-vulture-tests "8. vulture — мёртвый код (tests, дополнительно)" vulture tests vulture_whitelist_tests.py
+
+      - name: "9. bandit (tests)"
+        run: scripts/run_check.sh 9-bandit-tests "9. bandit — уязвимости (tests, дополнительно)" bandit -c bandit_tests.yaml -r tests
+
+      # The report is built and uploaded even when a check failed, so the output
+      # of the failed step is always available. This does not hide the failure:
+      # the job still ends with the failed step's status.
+      - name: Build markdown report
+        if: ${{ !cancelled() }}
+        run: |
+          python scripts/build_report.py --out reports/static-analysis-report.md
+          cat reports/static-analysis-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: static-analysis-report
+          path: |
+            reports/static-analysis-report.md
+            reports/raw/
+          if-no-files-found: error

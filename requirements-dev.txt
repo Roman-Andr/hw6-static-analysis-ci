@@ -5,3 +5,5 @@ flake8-cognitive-complexity==0.1.0
 pyrefly==1.5.2
 vulture==2.16
 bandit==1.9.4
+# type stubs for requests: pyrefly checks calls into requests instead of an untyped-import warning
+types-requests==2.33.0.20261030
