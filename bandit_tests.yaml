@@ -1,0 +1,11 @@
+# Bandit settings for the extra scan of tests/ only:
+#   bandit -c bandit_tests.yaml -r tests
+# src/ is scanned with the default settings (bandit -r src), without this file.
+# Each skipped check is a false positive for test code; see REPORT.md (bandit, tests/).
+skips:
+  # B101 assert_used: pytest checks results with plain assert statements. Bandit
+  # warns because `python -O` strips asserts, but tests are never run with -O.
+  - B101
+  # B105 hardcoded_password_string: fake passwords ("somePassword", "wrongPassword")
+  # are test data passed to stubs; they are not credentials of any real system.
+  - B105
