@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.idea/
+.vscode/
+# local/CI analyzer output (the CI copy is published as an artifact)
+reports/raw/
+reports/static-analysis-report.md
+# HSQLDB files the server creates when started from server/
+server/accounts.*
